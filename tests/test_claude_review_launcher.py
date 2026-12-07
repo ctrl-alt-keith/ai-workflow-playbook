@@ -1,4 +1,4 @@
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
@@ -15,9 +15,20 @@ from unittest import mock
 
 from launcher_support import ROOT, current_commit, load_launcher, run_launcher
 
+sys.path.insert(0, str(ROOT / "scripts"))
+from review_launcher import qualified_scratch_root  # noqa: E402
+
 
 LAUNCHER = ROOT / "scripts" / "claude-review"
 CODEX_RULE = ROOT / ".codex" / "rules" / "claude-review.rules"
+
+
+@contextmanager
+def protected_fixture_directory():
+    # Explicit-root tests need qualified ancestry regardless of the checkout location.
+    parent = qualified_scratch_root().resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="claude-review-fixture-", dir=parent) as directory:
+        yield Path(directory)
 
 
 class ClaudeReviewLauncherTests(unittest.TestCase):
@@ -647,8 +658,8 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
     def test_explicit_private_root_succeeds_on_linux_and_darwin_and_cleans_up(self):
         load_launcher(LAUNCHER, "claude_review_explicit_root_fixture")
         shared = sys.modules["review_launcher"]
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            root = Path(temporary_directory).resolve() / "private"
+        with protected_fixture_directory() as base:
+            root = base / "private"
             root.mkdir(mode=0o700)
             for system in ("Linux", "Darwin"):
                 with self.subTest(system=system), mock.patch.object(shared.platform, "system", return_value=system):
@@ -658,6 +669,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(os.lstat(scratch.path).st_mode), 0o700)
                     self.assertIsNone(shared.cleanup_scratch(scratch))
                     self.assertFalse(scratch.path.exists())
+        self.assertFalse(base.exists())
 
     def test_darwin_default_still_requires_private_getconf_root(self):
         load_launcher(LAUNCHER, "claude_review_darwin_default_fixture")
@@ -678,8 +690,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
     def test_explicit_private_root_rejects_unsafe_paths(self):
         load_launcher(LAUNCHER, "claude_review_explicit_root_rejection_fixture")
         shared = sys.modules["review_launcher"]
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o700)
             (base / "link").symlink_to(root, target_is_directory=True)
@@ -723,8 +734,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
     def test_explicit_root_replacement_prevents_cleanup(self):
         load_launcher(LAUNCHER, "claude_review_explicit_root_drift_fixture")
         shared = sys.modules["review_launcher"]
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o700)
             scratch = shared.allocate_scratch("claude", root)
@@ -737,8 +747,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
     def test_explicit_root_cleanup_refuses_mode_and_symlink_drift(self):
         load_launcher(LAUNCHER, "claude_review_explicit_root_cleanup_drift_fixture")
         shared = sys.modules["review_launcher"]
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o700)
             scratch = shared.allocate_scratch("claude", root)
@@ -757,8 +766,8 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
     def test_explicit_root_rejects_identity_swap_during_validation(self):
         load_launcher(LAUNCHER, "claude_review_explicit_root_swap_fixture")
         shared = sys.modules["review_launcher"]
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            root = Path(temporary_directory).resolve() / "private"
+        with protected_fixture_directory() as base:
+            root = base / "private"
             root.mkdir(mode=0o700)
             original = shared.os.lstat
             calls = 0
@@ -779,8 +788,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
                     shared.qualified_scratch_root(root)
 
     def test_preflight_accepts_explicit_root_without_changing_provider_controls(self):
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o700)
             executable = self.make_fake_claude(base, "printf 'CLAUDE_AUTH_OK\\n'\n")
@@ -790,8 +798,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
         self.assertIn(str(root).encode(), result.stderr)
 
     def test_invalid_explicit_root_stops_before_provider_version_probe(self):
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o755)
             root.chmod(0o755)
@@ -803,8 +810,7 @@ class ClaudeReviewLauncherTests(unittest.TestCase):
             self.assertFalse(launched.exists())
 
     def test_artifact_review_uses_explicit_root_and_rejects_duplicate_root(self):
-        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temporary_directory:
-            base = Path(temporary_directory).resolve()
+        with protected_fixture_directory() as base:
             root = base / "private"
             root.mkdir(mode=0o700)
             artifact = base / "source.txt"
