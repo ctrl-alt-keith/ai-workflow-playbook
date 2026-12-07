@@ -554,14 +554,14 @@ executor:
 
 - Darwin: resolve with `/usr/bin/getconf DARWIN_USER_TEMP_DIR` and require a
   real directory owned by the effective user with exact mode `0700`.
-- Linux: use fixed `/tmp` only when it is a real root-owned directory with
-  exact sticky shared-temporary mode `01777`.
-- Managed Codex Cloud on Linux: if `/tmp` fails the Linux predicate, confirm
-  task isolation from the managed runtime before using fixed `/workspace` for
-  ordinary attempt-local mechanics. Require `/workspace` to be a real
+- Managed Codex Cloud on Linux: confirm task isolation from the managed
+  runtime and use fixed `/workspace`. Require `/workspace` to be a real
   directory owned by the effective user with exact mode `0755`. Require `/`
   to be a real directory with an owner UID different from the effective UID
-  and no group or world write permission.
+  and no group or world write permission. Stop the dependent operation if
+  any prerequisite fails or cannot be verified.
+- Linux outside managed Codex Cloud: use fixed `/tmp` only when it is a real
+  root-owned directory with exact sticky shared-temporary mode `01777`.
 
 Allocate a fresh unique `0700` child owned by the effective user directly under
 the verified root. Bind the root and child device/inode identities and
