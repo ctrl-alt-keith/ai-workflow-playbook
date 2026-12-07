@@ -526,8 +526,6 @@ authorized design.
 An explicitly documented tool-owned temporary route may serve that tool's
 private mechanics under its own contract, but does not qualify a generic
 platform mapping or transfer storage authority.
-Never silently fall back to the current directory, repository, workspace, home,
-provider mount, or unrelated persistent storage.
 
 Promotion precedes cleanup. When output unexpectedly becomes durable, first
 identify its natural durable owner, create and preserve it under that contract,
@@ -551,38 +549,26 @@ it after the same containment and identity revalidation; preserve it when the
 interruption is under investigation. Platform-level temporary reclamation is
 outside this contract and neither grants disposal authority nor violates it.
 
-The platform projections currently implemented by this Playbook are:
+Use the applicable scratch root after verifying its predicates in the current
+executor:
 
-- Darwin: resolve with
-  `/usr/bin/getconf DARWIN_USER_TEMP_DIR` and require its private directory
-  ownership and mode; and
-- Linux, pending first host-execution evidence: use fixed `/tmp` only when it
-  is a real root-owned directory with exact sticky shared-temporary mode
-  `01777`.
+- Darwin: resolve with `/usr/bin/getconf DARWIN_USER_TEMP_DIR` and require a
+  real directory owned by the effective user with exact mode `0700`.
+- Linux: use fixed `/tmp` only when it is a real root-owned directory with
+  exact sticky shared-temporary mode `01777`.
+- Managed Codex Cloud on Linux: if `/tmp` fails the Linux predicate, confirm
+  task isolation from the managed runtime before using fixed `/workspace` for
+  ordinary attempt-local mechanics. Require `/workspace` to be a real
+  directory owned by the effective user with exact mode `0755`. Require `/`
+  to be a real directory with an owner UID different from the effective UID
+  and no group or world write permission.
 
-Each projection validates its own platform root rather than trusting `$TMPDIR`,
-uses a fresh private unique child with mode `0700`, binds parent and child
-device/inode identity, and rejects path escape, symlinks, special objects,
-residue reuse, ownership or mode drift, and unsafe cleanup. The Linux design
-additionally treats its shared parent as admissible only with the exact
-root-owned `01777` shape; this does not make it equivalent to Darwin's private
-per-user parent. Linux `/tmp` is appropriate only for disposable
-attempt mechanics: the
-[Filesystem Hierarchy Standard](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/ch03s18.html)
-requires it for temporary files and says programs must not assume preservation
-between invocations, while the Linux
-[`mkdtemp(3)` interface](https://man7.org/linux/man-pages/man3/mkdtemp.3.html)
-creates the unique child as `0700`. These projections are
-platform-specific designs, not a generic environment-variable rule. The Linux
-parent-shape predicate has deterministic host-independent fixtures for its
-accepted and rejected ownership, mode, object-type, and symlink cases; an
-actual Linux invocation must still pass the same runtime checks before it is
-platform evidence. Windows
-and other mappings remain unqualified until their own qualified platform
-projections exist. Without a qualified mapping, the downstream repository or
-tool contract must select another explicitly authorized design or stop the
-dependent operation; a generic attempt-local example does not itself qualify
-that platform.
+Allocate a fresh unique `0700` child owned by the effective user directly under
+the verified root. Bind the root and child device/inode identities and
+revalidate containment, identities, ownership, and modes before use and cleanup.
+Fail closed on path escape, symlinks, special objects, or residue reuse. Apply
+any stricter downstream requirements, including preview-owner route
+requirements, before selecting scratch.
 
 Review launcher-specific scratch routes are in
 [`scripts/review-launchers.md`](../scripts/review-launchers.md#shared-launcher-boundary).
