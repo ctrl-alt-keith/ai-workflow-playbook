@@ -44,6 +44,15 @@ anonymous or proxy-routed read for that URL only; credentialed Git access,
 push, GitHub API, and reviewer access require separate checks. No arguments
 retain the SSH and `gh` profile.
 
+For a repository expected to have no refs yet, use the explicit
+`--https-git-read-empty` profile with the same exact HTTPS URL. It uses the
+same isolated transport and URL checks, but queries all refs without requiring
+`HEAD`: only a successful Git response with zero advertised refs passes.
+Transport or authentication failure and any advertised ref fail separately.
+The strict `--https-git-read` profile still requires an advertised `HEAD`.
+An empty-profile pass establishes read access and absence of advertised refs
+at that moment, not push capability or permission to create the first ref.
+
 ## Usage
 
 Before repository automation or worker fan-out, run the shared preflight from

@@ -104,8 +104,9 @@ model qualification remain separate.
 
 For an explicitly authorized isolated cloud task using HTTPS Git rather than
 the workstation SSH route, use the preflight's `--https-git-read` profile for
-the exact repository. Its success establishes read access only. Verify the
-task's credentialed GitHub API and Git push capabilities separately before
+the exact repository. For an explicitly expected empty repository, use
+`--https-git-read-empty` with that exact URL. Success establishes read access
+only. Verify the task's credentialed GitHub API and Git push capabilities separately before
 relying on them; use the established runtime credential and signing paths
 without treating the read profile as write readiness.
 
