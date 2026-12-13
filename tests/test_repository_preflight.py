@@ -247,6 +247,14 @@ class RepositoryPreflightTest(unittest.TestCase):
         self.assertIn("isolated HTTPS Git repository read", result.stdout)
         self.assertIn("does not test task Git credentials, push, or GitHub API", result.stdout)
 
+    def test_https_git_read_profile_still_rejects_missing_head(self) -> None:
+        result = self.run_preflight(
+            {"git": "exit 2\n"}, isolated_path=True,
+            arguments=("--https-git-read", "https://github.com/owner/repo.git"),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL isolated HTTPS Git repository read works", result.stdout)
+
     def test_empty_https_git_read_accepts_successful_zero_refs_in_isolation(self) -> None:
         git = """
             [ "$PWD" = "/" ] || exit 2
