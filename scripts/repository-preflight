@@ -33,9 +33,13 @@ require_command() {
 }
 
 if [ "$#" -gt 0 ]; then
-    if [ "$#" -ne 2 ] || [ "$1" != "--https-git-read" ]; then
-        fail_check "preflight arguments select a supported profile" "Use no arguments for SSH and GitHub CLI readiness, or --https-git-read with an exact GitHub HTTPS repository URL."
+    if [ "$#" -ne 2 ]; then
+        fail_check "preflight arguments select a supported profile" "Use no arguments for SSH and GitHub CLI readiness, or --https-git-read or --https-git-read-empty with an exact GitHub HTTPS repository URL."
     fi
+    case "$1" in
+        --https-git-read|--https-git-read-empty) https_profile="$1" ;;
+        *) fail_check "preflight arguments select a supported profile" "Use no arguments for SSH and GitHub CLI readiness, or --https-git-read or --https-git-read-empty with an exact GitHub HTTPS repository URL." ;;
+    esac
 
     https_repo="$2"
     case "$https_repo" in
@@ -59,7 +63,8 @@ if [ "$#" -gt 0 ]; then
     canonical_https_repo="https://github.com/$repo_owner/$repo_name.git"
     require_command "git" "Install Git, then rerun this preflight."
     require_command "python3" "Install Python 3, then rerun this preflight."
-    if python3 -I -c '
+    probe_status=0
+    python3 -I -c '
 import os
 import subprocess
 import sys
@@ -71,14 +76,34 @@ child = {name: os.environ[name] for name in allowed if name in os.environ}
 child.update(GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/bin/false",
              GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null")
 try:
+    command = ["git", "-c", "credential.helper=", "ls-remote"]
+    empty = sys.argv[2] == "--https-git-read-empty"
+    command.extend([sys.argv[1]] if empty else ["--exit-code", sys.argv[1], "HEAD"])
     result = subprocess.run(
-        ["git", "-c", "credential.helper=", "ls-remote", "--exit-code", sys.argv[1], "HEAD"],
+        command,
         cwd="/", env=child, stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        stdout=subprocess.PIPE if empty else subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, timeout=30)
 except (OSError, subprocess.TimeoutExpired):
     sys.exit(1)
+if empty:
+    if result.returncode:
+        sys.exit(1)
+    sys.exit(2 if result.stdout else 0)
 sys.exit(result.returncode)
-    ' "$canonical_https_repo" >/dev/null 2>&1; then
+    ' "$canonical_https_repo" "$https_profile" >/dev/null 2>&1 || probe_status=$?
+    if [ "$https_profile" = "--https-git-read-empty" ]; then
+        if [ "$probe_status" -eq 0 ]; then
+            pass_check "isolated empty HTTPS Git repository advertises no refs"
+            printf 'PASS Isolated empty HTTPS Git-read preflight complete; read only\n'
+            exit 0
+        fi
+        if [ "$probe_status" -eq 2 ]; then
+            fail_check "isolated empty HTTPS Git repository advertises no refs" "The repository advertises refs; use the strict HTTPS Git-read profile for an existing repository."
+        fi
+        fail_check "isolated empty HTTPS Git repository read works" "Resolve transport or authentication for the exact URL; this does not test task Git credentials, push, or GitHub API access."
+    fi
+    if [ "$probe_status" -eq 0 ]; then
         pass_check "isolated HTTPS Git repository read works with git ls-remote"
         printf 'PASS Isolated HTTPS Git-read preflight complete; anonymous or proxy-routed read only\n'
         exit 0

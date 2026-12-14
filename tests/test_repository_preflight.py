@@ -247,6 +247,54 @@ class RepositoryPreflightTest(unittest.TestCase):
         self.assertIn("isolated HTTPS Git repository read", result.stdout)
         self.assertIn("does not test task Git credentials, push, or GitHub API", result.stdout)
 
+    def test_https_git_read_profile_still_rejects_missing_head(self) -> None:
+        result = self.run_preflight(
+            {"git": "exit 2\n"}, isolated_path=True,
+            arguments=("--https-git-read", "https://github.com/owner/repo.git"),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL isolated HTTPS Git repository read works", result.stdout)
+
+    def test_empty_https_git_read_accepts_successful_zero_refs_in_isolation(self) -> None:
+        git = """
+            [ "$PWD" = "/" ] || exit 2
+            [ "$#" -eq 4 ] && [ "$1" = "-c" ] && [ "$2" = "credential.helper=" ] || exit 3
+            [ "$3" = "ls-remote" ] && [ "$4" = "https://github.com/owner/repo.git" ] || exit 4
+            [ "$GIT_TERMINAL_PROMPT" = "0" ] && [ "$GIT_ASKPASS" = "/bin/false" ] || exit 5
+            [ "$GIT_CONFIG_GLOBAL" = "/dev/null" ] && [ "$GIT_CONFIG_NOSYSTEM" = "1" ] || exit 6
+            [ -z "${GH_TOKEN-}" ] && [ -z "${OP_SERVICE_ACCOUNT_TOKEN-}" ] || exit 7
+            [ -z "${HOME+x}" ] && [ -z "${GIT_CONFIG_COUNT+x}" ] || exit 8
+            [ "$HTTPS_PROXY" = "http://proxy.example:8080" ] || exit 9
+            exit 0
+        """
+        result = self.run_preflight(
+            {"git": git}, isolated_path=True,
+            env_overrides={"GH_TOKEN": "synthetic", "OP_SERVICE_ACCOUNT_TOKEN": "synthetic",
+                           "GIT_CONFIG_COUNT": "1", "HTTPS_PROXY": "http://proxy.example:8080"},
+            arguments=("--https-git-read-empty", "https://github.com/owner/repo"),
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("advertises no refs", result.stdout)
+        self.assertIn("read only", result.stdout)
+
+    def test_empty_https_git_read_rejects_advertised_refs(self) -> None:
+        result = self.run_preflight(
+            {"git": "printf '%s\\n' 'abc123 refs/heads/main'\nexit 0\n"}, isolated_path=True,
+            arguments=("--https-git-read-empty", "https://github.com/owner/repo.git"),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("repository advertises refs", result.stdout)
+        self.assertNotIn("transport or authentication", result.stdout)
+
+    def test_empty_https_git_read_rejects_transport_failure(self) -> None:
+        result = self.run_preflight(
+            {"git": "exit 128\n"}, isolated_path=True,
+            arguments=("--https-git-read-empty", "https://github.com/owner/repo.git"),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("transport or authentication", result.stdout)
+        self.assertNotIn("repository advertises refs", result.stdout)
+
     def test_preflight_rejects_unsupported_profile_arguments(self) -> None:
         for arguments in (("--unknown", "value"), ("--https-git-read",), ("--https-git-read", "https://github.com/owner/repo.git", "extra")):
             with self.subTest(arguments=arguments):
