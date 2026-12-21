@@ -28,12 +28,12 @@ target type does not select review mode. Canaries and probes use fixed prompts.
 Empty or failed provider output is launcher failure, never a verdict.
 
 `--validate-artifact` checks the same artifact/request files, digests, target
-selection, empty standard input, and provider options without invoking a provider
+selection, empty standard input, and allowlisted provider-option syntax without invoking a provider
 binary, version probe, authentication, or review. It accepts no commit, auth
 preflight, health probe, evidence bundle, or review-output capture. Its
 `artifact_validation` terminal record includes both input identities and the
 configured review envelope; this is input validation, not provider qualification
-or a review verdict. Credential wrappers can require this success before reading
+or a review verdict; runtime selector acceptance is not checked. Credential wrappers can require this success before reading
 credentials. Review execution revalidates the inputs independently.
 
 On Linux, the default is a real root-owned `01777` `/tmp`. If it fails, the

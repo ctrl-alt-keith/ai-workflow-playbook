@@ -47,7 +47,7 @@ def configured_envelope(selection: dict[str, str], *, preflight: bool, artifact:
     return {
         "requested": {"model": selection.get("model"), "effort": selection.get("effort")},
         "tools": tools,
-        "disallowed_tools": ["*"] if artifact else None,
+        **({"disallowed_tools": ["*"]} if artifact else {}),
         "permission_mode": None if preflight else "dontAsk",
         "strict_mcp_config": True,
         "mcp_config": mcp_config,
@@ -72,7 +72,7 @@ def claude_arguments(envelope: dict[str, Any]) -> list[str]:
         if value is not None:
             arguments.extend((f"--{name}", value))
     arguments.extend(("--tools", ",".join(envelope["tools"])))
-    if envelope["disallowed_tools"] is not None:
+    if envelope.get("disallowed_tools") is not None:
         arguments.extend(("--disallowedTools", ",".join(envelope["disallowed_tools"])))
     if envelope["permission_mode"] is not None:
         arguments.extend(("--permission-mode", envelope["permission_mode"]))

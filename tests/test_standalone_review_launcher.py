@@ -129,6 +129,13 @@ class StandaloneReviewLauncherTests(unittest.TestCase):
             self.assertEqual(record["review_request"]["sha256"], digest)
             self.assertEqual(record["configured_envelope"]["tools"], [])
             self.assertNotIn("claude_version", record)
+            codex_command = [str(ROOT / "scripts/codex-review"), "--validate-artifact",
+                             "--codex-bin", str(binary), *command[4:], *codex_tests.TERRA]
+            result = subprocess.run(codex_command, input=b"", capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            codex_record = json.loads(result.stderr.decode().removeprefix("codex-review diagnostics: "))
+            self.assertFalse(codex_record["configured_envelope"]["git_repo_check"])
+            self.assertNotIn("codex_version", codex_record)
             for path in (artifact, request):
                 for case in ("empty", "large", "invalid_utf8", "symlink", "fifo", "directory", "mismatch"):
                     with self.subTest(path=path.name, case=case):
@@ -148,6 +155,11 @@ class StandaloneReviewLauncherTests(unittest.TestCase):
                             arguments[arguments.index(flag) + 1] = hashlib.sha256(b"\xff").hexdigest()
                         result = subprocess.run(arguments, input=b"", capture_output=True, timeout=10)
                         self.assertEqual(result.returncode, 70)
+                        expected = {"empty": b"must not be empty", "large": b"exceeds 1000000 bytes",
+                                    "invalid_utf8": b"must be UTF-8 text", "symlink": path.name.encode(),
+                                    "fifo": b"must be a regular file", "directory": b"must be a regular file",
+                                    "mismatch": b"SHA-256 mismatch"}[case]
+                        self.assertIn(expected, result.stderr)
                         path.rmdir() if path.is_dir() else path.unlink()
                         path.write_bytes(content)
             for extra, stdin in [(["--auth-preflight"], b""), (["--health-probe"], b""),
