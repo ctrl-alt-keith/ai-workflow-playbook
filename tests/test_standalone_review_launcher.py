@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -29,7 +30,7 @@ class StandaloneReviewLauncherTests(unittest.TestCase):
     def run_case(self, provider, root, *args, prompt=b""):
         if provider == "claude":
             binary = claude_tests.ClaudeReviewLauncherTests().make_fake_claude(
-                root, f"pwd > {root / 'provider-cwd'}\ncat\n")
+                root, f"pwd > {root / 'provider-cwd'}\nprintf '%s\\n' \"$@\" > {root / 'provider-args'}\ncat\n")
             command = [str(ROOT / "scripts/claude-review"), "--claude-bin", str(binary)]
         else:
             binary = codex_tests.CodexReviewLauncherTests().make_fake_codex(
@@ -79,6 +80,15 @@ class StandaloneReviewLauncherTests(unittest.TestCase):
                 self.assertIn(b"Review question:\nReview this proposal.", output.read_bytes())
                 self.assertNotIn(b"HEAD commit at launch", output.read_bytes())
                 if provider == "claude":
+                    envelope = record["configured_envelope"]
+                    self.assertEqual(envelope["tools"], [])
+                    self.assertEqual(envelope["disallowed_tools"], ["*"])
+                    self.assertEqual(envelope["mcp_config"], {"mcpServers": {}})
+                    self.assertFalse(envelope["network_access"]["granted"])
+                    argv = (root / "provider-args").read_text().splitlines()
+                    self.assertEqual(argv[argv.index("--tools") + 1], "")
+                    self.assertEqual(argv[argv.index("--disallowedTools") + 1], "*")
+                    self.assertNotIn("--add-dir", argv)
                     load_launcher(ROOT / "scripts/claude-review", "artifact_readback")
                     shared = sys.modules["review_launcher"]
                     with self.assertRaisesRegex(ValueError, "review request"):
@@ -94,6 +104,59 @@ class StandaloneReviewLauncherTests(unittest.TestCase):
                             diagnostics, provider="claude", attempt_kind="review", process_exit=0,
                             candidate=record["candidate"], selection={"model": None, "effort": None},
                             review_request={**record["review_request"], "sha256": "0" * 64})
+
+    def test_validation_is_provider_free_and_rejects_unsafe_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            artifact, request = root / "candidate.md", root / "request.txt"
+            content = b"Synthetic proposal\n"
+            artifact.write_bytes(content)
+            request.write_bytes(content)
+            digest = hashlib.sha256(content).hexdigest()
+            marker = root / "provider-called"
+            binary = root / "claude"
+            binary.write_text(f"#!/bin/sh\ntouch {marker}\nexit 99\n")
+            binary.chmod(0o700)
+            command = [str(ROOT / "scripts/claude-review"), "--validate-artifact",
+                       "--claude-bin", str(binary), "--candidate-artifact", str(artifact),
+                       "--candidate-sha256", digest, "--review-request-file", str(request),
+                       "--review-request-sha256", digest]
+            result = subprocess.run(command, input=b"", capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            record = json.loads(result.stderr.decode().removeprefix("claude-review diagnostics: "))
+            self.assertEqual(record["attempt_kind"], "artifact_validation")
+            self.assertEqual(record["candidate"]["sha256"], digest)
+            self.assertEqual(record["review_request"]["sha256"], digest)
+            self.assertEqual(record["configured_envelope"]["tools"], [])
+            self.assertNotIn("claude_version", record)
+            for path in (artifact, request):
+                for case in ("empty", "large", "invalid_utf8", "symlink", "fifo", "directory", "mismatch"):
+                    with self.subTest(path=path.name, case=case):
+                        path.unlink()
+                        if case == "symlink":
+                            path.symlink_to(binary)
+                        elif case == "fifo":
+                            os.mkfifo(path)
+                        elif case == "directory":
+                            path.mkdir()
+                        else:
+                            path.write_bytes({"empty": b"", "large": b"x" * 1000001,
+                                              "invalid_utf8": b"\xff", "mismatch": b"different"}[case])
+                        arguments = list(command)
+                        if case == "invalid_utf8":
+                            flag = "--candidate-sha256" if path == artifact else "--review-request-sha256"
+                            arguments[arguments.index(flag) + 1] = hashlib.sha256(b"\xff").hexdigest()
+                        result = subprocess.run(arguments, input=b"", capture_output=True, timeout=10)
+                        self.assertEqual(result.returncode, 70)
+                        path.rmdir() if path.is_dir() else path.unlink()
+                        path.write_bytes(content)
+            for extra, stdin in [(["--auth-preflight"], b""), (["--health-probe"], b""),
+                                 (["--candidate-commit", current_commit()], b""),
+                                 (["--review-output-file", str(root / "output")], b""),
+                                 (["--", "--tools", "Read"], b""), ([], b"extra request")]:
+                result = subprocess.run([*command, *extra], input=stdin, capture_output=True)
+                self.assertEqual(result.returncode, 70, result.stderr.decode())
+            self.assertFalse(marker.exists())
 
     def test_missing_conflicting_and_mismatched_target_fail(self):
         for provider in ("claude", "codex"):

@@ -30,14 +30,14 @@ AUTH_FAILURE = re.compile(
 )
 
 
-def configured_envelope(selection: dict[str, str], *, preflight: bool) -> dict[str, Any]:
+def configured_envelope(selection: dict[str, str], *, preflight: bool, artifact: bool = False) -> dict[str, Any]:
     """Declare the envelope the wrapper configures; claude_arguments() renders it.
 
     A ``None`` control was not set by the wrapper: the executor default applies
     and is not observed here. Requested model and effort are requests, not the
     effective runtime values.
     """
-    tools = [] if preflight else list(LOCAL_READ_ONLY_TOOLS)
+    tools = [] if preflight or artifact else list(LOCAL_READ_ONLY_TOOLS)
     mcp_config: dict[str, Any] = {"mcpServers": {}}
     # This describes launcher-granted tools, not process-level network isolation.
     network_reaching = {
@@ -47,6 +47,7 @@ def configured_envelope(selection: dict[str, str], *, preflight: bool) -> dict[s
     return {
         "requested": {"model": selection.get("model"), "effort": selection.get("effort")},
         "tools": tools,
+        "disallowed_tools": ["*"] if artifact else None,
         "permission_mode": None if preflight else "dontAsk",
         "strict_mcp_config": True,
         "mcp_config": mcp_config,
@@ -71,6 +72,8 @@ def claude_arguments(envelope: dict[str, Any]) -> list[str]:
         if value is not None:
             arguments.extend((f"--{name}", value))
     arguments.extend(("--tools", ",".join(envelope["tools"])))
+    if envelope["disallowed_tools"] is not None:
+        arguments.extend(("--disallowedTools", ",".join(envelope["disallowed_tools"])))
     if envelope["permission_mode"] is not None:
         arguments.extend(("--permission-mode", envelope["permission_mode"]))
     if envelope["strict_mcp_config"]:
