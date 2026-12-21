@@ -17,7 +17,8 @@ input. Standalone review from any working directory uses
 standard input must be empty. Both files must be regular, nonempty, and at most
 1,000,000 bytes. The launcher verifies their bytes, includes them in the
 reviewer prompt, and records their paths, lengths, and digests. The artifact
-review runs in private scratch; this does not confine all possible file reads.
+review runs in private scratch. Claude artifact reviews grant no tools; Codex's
+read-only sandbox does not confine all possible file reads.
 The prompt boundary token is recorded and absent from both supplied files. Missing,
 conflicting, or mismatched identity stops the launch. A review question does
 not substitute for an artifact candidate. The launcher working directory is
@@ -25,6 +26,15 @@ execution context, not candidate identity. Preserve both files under the
 owning review's input retention contract when governed recovery is required;
 target type does not select review mode. Canaries and probes use fixed prompts.
 Empty or failed provider output is launcher failure, never a verdict.
+
+`--validate-artifact` checks the same artifact/request files, digests, target
+selection, empty standard input, and allowlisted provider-option syntax without invoking a provider
+binary, version probe, authentication, or review. It accepts no commit, auth
+preflight, health probe, evidence bundle, or review-output capture. Its
+`artifact_validation` terminal record includes both input identities and the
+configured review envelope; this is input validation, not provider qualification
+or a review verdict; runtime selector acceptance is not checked. Credential wrappers can require this success before reading
+credentials. Review execution revalidates the inputs independently.
 
 On Linux, the default is a real root-owned `01777` `/tmp`. If it fails, the
 launcher automatically tries fixed `/workspace` for an isolated Codex Cloud
@@ -129,7 +139,11 @@ secret-free.
 
 ### Claude
 
-Claude uses read-only `Read`, `Grep`, and `Glob`, non-interactive permissions,
+Claude commit reviews use read-only `Read`, `Grep`, and `Glob`; standalone artifact
+reviews disable built-in tools and deny all tools
+([`--tools "" --disallowedTools "*"`](https://code.claude.com/docs/en/cli-reference)) and receive only the bound artifact
+and request in the prompt. Include necessary sanitized source excerpts in those
+inputs; unavailable source evidence remains a review gap. Both modes use non-interactive permissions,
 no memory/session persistence or slash commands, and an empty MCP configuration.
 Only the qualified Claude diagnostic surface establishes authentication failure:
 it exits 78 and requires operator reauthentication. Other preflight or review

@@ -94,7 +94,7 @@ def require_listed_selector(executable: str, selection: dict[str, str], environm
         raise ValueError(f"the Codex model catalog does not list effort {effort} for {model}")
 
 
-def configured_envelope(selection: dict[str, str], *, preflight: bool) -> dict[str, Any]:
+def configured_envelope(selection: dict[str, str], *, preflight: bool, artifact: bool = False) -> dict[str, Any]:
     """Declare the envelope the wrapper configures; codex_arguments() renders it.
 
     A ``None`` control was not set by the wrapper: the executor default applies
@@ -124,7 +124,7 @@ def configured_envelope(selection: dict[str, str], *, preflight: bool) -> dict[s
         "web_search": "disabled",
         "apps": "disabled",
         "project_agents_md": "not loaded",
-        "git_repo_check": not preflight,
+        "git_repo_check": not (preflight or artifact),
         "network_access": {
             "granted": None,
             "derived_from": {

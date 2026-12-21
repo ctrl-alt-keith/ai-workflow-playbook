@@ -842,6 +842,7 @@ def parse_arguments(provider: Provider, argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(f"--{provider.name}-bin", dest="binary")
     parser.add_argument("--auth-preflight", action="store_true")
+    parser.add_argument("--validate-artifact", action="store_true")
     parser.add_argument("--health-probe", action="store_true")
     parser.add_argument("--diagnostics-file", type=Path)
     parser.add_argument("--scratch-root", type=Path)
@@ -910,9 +911,7 @@ def run_attempt(
     bounded fixed-output assertion without creating a separate launch path.
     """
     canary = attempt_kind == "auth_preflight" or attempt_kind == "selector_acceptance"
-    envelope = provider.configured_envelope(selection, preflight=canary)
-    if artifact_target and "git_repo_check" in envelope:
-        envelope["git_repo_check"] = False
+    envelope = provider.configured_envelope(selection, preflight=canary, artifact=artifact_target)
     evidence: dict[str, Any] = {"configured_envelope": envelope}
     if bundle is not None:
         envelope["supplied_evidence"] = {"path": str(bundle), "access": "configured_local_bundle",
@@ -1021,9 +1020,11 @@ def run_attempt(
 
 def main(provider: Provider, argv: list[str] | None = None) -> int:
     args = parse_arguments(provider, argv or sys.argv[1:])
+    if args.validate_artifact and (args.auth_preflight or args.health_probe):
+        return finish(provider, {"kind": f"{provider.name}_review", "attempt_kind": "invalid"}, causes=["--validate-artifact cannot be combined with auth preflight or health probe"], destination=None)
     if args.auth_preflight and args.health_probe:
         return finish(provider, {"kind": f"{provider.name}_review", "attempt_kind": "invalid"}, causes=["--auth-preflight and --health-probe are mutually exclusive"], destination=None)
-    attempt_kind = "auth_preflight" if args.auth_preflight else "health_probe" if args.health_probe else "review"
+    attempt_kind = "artifact_validation" if args.validate_artifact else "auth_preflight" if args.auth_preflight else "health_probe" if args.health_probe else "review"
     preflight = attempt_kind == "auth_preflight"
     record: dict[str, Any] = {
         "kind": f"{provider.name}_review",
@@ -1051,6 +1052,8 @@ def main(provider: Provider, argv: list[str] | None = None) -> int:
         environment = child_environment(provider)
         artifact_selected = args.candidate_artifact is not None or args.candidate_sha256 is not None
         request_selected = args.review_request_file is not None or args.review_request_sha256 is not None
+        if args.validate_artifact and not artifact_selected:
+            raise ValueError("--validate-artifact requires an artifact target")
         if preflight and (args.candidate_commit is not None or artifact_selected or request_selected):
             raise ValueError("review target options are only valid for review execution")
         if attempt_kind == "health_probe" and artifact_selected:
@@ -1087,6 +1090,16 @@ def main(provider: Provider, argv: list[str] | None = None) -> int:
             bundle_manifest = supplied_bundle(args.evidence_bundle, repository, commit, environment)
         if args.scratch_root is not None:
             qualified_scratch_root(args.scratch_root)
+        if artifact_selected and sys.stdin.buffer.read(1):
+            raise ValueError("artifact review request comes from --review-request-file; standard input must be empty")
+        if args.validate_artifact:
+            if args.undelimited:
+                raise ValueError(f"provider options must follow --: {' '.join(args.undelimited)}")
+            selection = parse_options(provider, args.provider_args)
+            record.update(candidate=artifact_candidate, target_kind="immutable_artifact",
+                          review_request={key: value for key, value in request_candidate.items() if key != "kind"},
+                          configured_envelope=provider.configured_envelope(selection, preflight=False, artifact=True))
+            return finish(provider, record, causes=[], destination=args.diagnostics_file)
         executable, version = resolve_executable(provider, args.binary, environment)
         record[f"{provider.name}_version"] = version
         if args.undelimited:
@@ -1095,14 +1108,10 @@ def main(provider: Provider, argv: list[str] | None = None) -> int:
         # From here the intended launch configuration exists: later pre-launch failures retain it
         # as a declaration only (no provider attempt has produced evidence); failures before this
         # point carry no envelope; an attempt that runs replaces it with the envelope it used.
-        record["configured_envelope"] = provider.configured_envelope(selection, preflight=preflight)
-        if artifact_selected and "git_repo_check" in record["configured_envelope"]:
-            record["configured_envelope"]["git_repo_check"] = False
+        record["configured_envelope"] = provider.configured_envelope(selection, preflight=preflight, artifact=artifact_selected)
         # Only a review reads standard input; a canary or health probe uses its fixed prompt and
         # must not block on an inherited open stdin.
-        prompt = sys.stdin.buffer.read() if attempt_kind == "review" else provider.auth_prompt
-        if artifact_selected and prompt:
-            raise ValueError("artifact review request comes from --review-request-file; standard input must be empty")
+        prompt = b"" if artifact_selected else sys.stdin.buffer.read() if attempt_kind == "review" else provider.auth_prompt
         if attempt_kind == "review" and not artifact_selected and not prompt.strip():
             raise ValueError("review prompt must be supplied on standard input")
         provider.accept(executable, selection, environment)
