@@ -158,21 +158,26 @@ owner adds the repository to the **existing** saved selection while preserving
 its other entries, then saves and publishes it. A saved draft or task-local
 clone is not a published mount. Before claiming mounted coverage, apply the
 existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
-and the workflow's startup identity contract in a qualified task: read back the
-selected environment, task-to-instance link, and published version when exposed;
+and startup identity checks specified by the workflow's saved task
+configuration. In a qualified task, read back the selected environment,
+task-to-instance link, and published version when exposed;
 compare the complete saved repository IDs, mount paths, and selected refs with
 the generated task startup catalog; verify that catalog against its Cloud build
 record digest; and check the current default ref after managed startup. A
 partial readback or a missing or mismatched required identity blocks coverage.
-If only published-version metadata is unavailable, report it as unverified;
+For a default-tracking selection, a default-ref mismatch blocks coverage;
+record an intentional pin separately. If only published-version metadata is
+unavailable, report it as unverified in the [completion report](#completion-report);
 complete the lane only when task-specific authority permits that exception and
 all other identity checks pass.
 
-If mounting is unavailable, a supplemental checkout is eligible only when the
-workflow authorizes it and the current Cloud access policy permits the exact
-repository. Never use it to bypass selected-only repository access. First
-qualify the selected environment and complete mounted startup catalog/instance
-identity as above; keep the supplemental inventory separate from that catalog.
+If mounting is unavailable, including a capacity limit, a supplemental checkout
+is eligible only when the workflow owner or task authority explicitly authorizes
+that repository and the current Cloud access policy permits it. Capacity alone
+grants no checkout authority. Never bypass selected-only repository access.
+First qualify the selected environment and complete the saved task's mounted
+startup identity checks above; keep supplemental inventory separate from the
+mounted catalog.
 Then verify the supplemental repository's owner, stable ID, active status,
 current default branch SHA, isolated task-local checkout, repo-local startup and
 validation, and supported signing, push, and PR routes before mutation. A
