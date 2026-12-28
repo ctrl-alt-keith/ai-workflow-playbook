@@ -146,10 +146,11 @@ Check at least these surfaces:
 
 ### Scheduled Cloud repository coverage
 
-For each new active member in scope of an existing shared Scheduled Codex Cloud
-workflow, reconcile its live GitHub owner, stable repository ID, and default ref
-with that workflow's saved Cloud environment repository selection. Record
-inclusion, intentional exclusion, or an inaccessible/blocked owner decision;
+For each new active member in scope of a Scheduled Codex Cloud workflow using
+a reusable environment, reconcile its live GitHub owner, stable repository ID,
+and default ref with that workflow's saved Cloud environment repository
+selection. Record inclusion, intentional exclusion, or an inaccessible/blocked
+owner decision;
 limited organization visibility cannot establish that no other members exist.
 A task-local clone proves access to that repository only, not durable startup
 selection.
@@ -159,11 +160,14 @@ while preserving its other entries, then saves and publishes it. A saved draft
 or local checkout is not a published result. Before completing this onboarding
 lane, use the existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
 in a qualified task to read back the selected environment, task-to-instance
-link, and published version; compare the complete saved repository identities,
-mount paths, and selected refs with the generated startup catalog, verify that
-catalog against its Cloud build-record digest, and check the new repository's
-current default ref after managed startup. Report a missing, mismatched, or
-unverifiable result as blocked rather than claiming coverage.
+link, and published version when exposed; compare the complete saved repository
+identities, mount paths, and selected refs with the generated startup catalog,
+verify that catalog against its Cloud build-record digest, and check the new
+repository's current default ref after managed startup. Report missing or
+mismatched selection, catalog, digest, or default-ref evidence as blocked. If
+published version metadata is unavailable, report it as unverified under the
+workflow's existing handoff rule rather than inferring publication from a saved
+draft.
 
 When a setting cannot be represented in repo files or changed from the current
 execution context, record it as a manual or org-admin follow-up. Do not pretend a
