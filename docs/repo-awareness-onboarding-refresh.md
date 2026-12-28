@@ -144,6 +144,22 @@ Check at least these surfaces:
 - enforcement integration: advisory scanner coverage, drift config, reusable
   workflow adoption, org scan inclusion, and intentionally excluded surfaces
 
+### Scheduled Cloud repository coverage
+
+For each new active member in a Scheduled Codex Cloud workflow's scope,
+compare live GitHub owner, stable ID, and default ref with its existing saved
+environment selection. Report mounted, supplemental, intentionally excluded,
+or blocked scope; partial organization visibility cannot prove absence.
+
+Within capacity, an authorized owner adds eligible repositories to the existing
+selection, saves, and publishes it. Otherwise, supplemental checkout requires
+explicit workflow-owner or task authority and current Cloud policy permission;
+capacity grants none, and selected-only access cannot be bypassed. Before
+claiming either route, apply the [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
+and saved task identity checks. A clone is not a published mount. Only a
+task-authorized exception may leave publication-version metadata unverified;
+other missing or mismatched identity evidence blocks coverage.
+
 When a setting cannot be represented in repo files or changed from the current
 execution context, record it as a manual or org-admin follow-up. Do not pretend a
 docs PR enforced a hosted setting.
