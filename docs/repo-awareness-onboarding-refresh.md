@@ -144,6 +144,27 @@ Check at least these surfaces:
 - enforcement integration: advisory scanner coverage, drift config, reusable
   workflow adoption, org scan inclusion, and intentionally excluded surfaces
 
+### Scheduled Cloud repository coverage
+
+For each new active member in scope of an existing shared Scheduled Codex Cloud
+workflow, reconcile its live GitHub owner, stable repository ID, and default ref
+with that workflow's saved Cloud environment repository selection. Record
+inclusion, intentional exclusion, or an inaccessible/blocked owner decision;
+limited organization visibility cannot establish that no other members exist.
+A task-local clone proves access to that repository only, not durable startup
+selection.
+
+For inclusion, the environment owner updates the **existing** saved selection
+while preserving its other entries, then saves and publishes it. A saved draft
+or local checkout is not a published result. Before completing this onboarding
+lane, use the existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
+in a qualified task to read back the selected environment, task-to-instance
+link, and published version; compare the complete saved repository identities,
+mount paths, and selected refs with the generated startup catalog, verify that
+catalog against its Cloud build-record digest, and check the new repository's
+current default ref after managed startup. Report a missing, mismatched, or
+unverifiable result as blocked rather than claiming coverage.
+
 When a setting cannot be represented in repo files or changed from the current
 execution context, record it as a manual or org-admin follow-up. Do not pretend a
 docs PR enforced a hosted setting.
@@ -292,6 +313,8 @@ Report completion by lane:
 - onboarding and governance checks completed
 - repo-local changes and pull requests opened
 - automation or enforcement changes and pull requests opened
+- Scheduled Cloud repository selection, publication, and startup verification,
+  or the intentional exclusion or blocked owner decision
 - manual or org-admin follow-ups that remain outside repo-local enforcement
 - validation performed, usually `make check` in each changed repository
 - inaccessible repositories, blocked settings, or intentionally excluded scope
