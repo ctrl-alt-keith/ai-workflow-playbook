@@ -146,44 +146,19 @@ Check at least these surfaces:
 
 ### Scheduled Cloud repository coverage
 
-For each new active member in a Scheduled Codex Cloud workflow's owned scope,
-reconcile its live GitHub owner, stable repository ID, and default ref with the
-existing reusable environment's saved repository selection. Classify it as
-mounted, eligible for a task-local supplemental checkout, intentionally
-excluded, inaccessible, or awaiting an owner decision. Limited organization
-visibility cannot establish that no other members exist.
+For each new active member in a Scheduled Codex Cloud workflow's scope,
+compare live GitHub owner, stable ID, and default ref with its existing saved
+environment selection. Report mounted, supplemental, intentionally excluded,
+or blocked scope; partial organization visibility cannot prove absence.
 
-When supported and within the environment's repository capacity, an authorized
-owner adds the repository to the **existing** saved selection while preserving
-its other entries, then saves and publishes it. A saved draft or task-local
-clone is not a published mount. Before claiming mounted coverage, apply the
-existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
-and startup identity checks specified by the workflow's saved task
-configuration. In a qualified task, read back the selected environment,
-task-to-instance link, and published version when exposed;
-compare the complete saved repository IDs, mount paths, and selected refs with
-the generated task startup catalog; verify that catalog against its Cloud build
-record digest; and check the current default ref after managed startup. A
-partial readback or a missing or mismatched required identity blocks coverage.
-For a default-tracking selection, a default-ref mismatch blocks coverage;
-record an intentional pin separately. If only published-version metadata is
-unavailable, report it as unverified in the [completion report](#completion-report);
-complete the lane only when task-specific authority permits that exception and
-all other identity checks pass.
-
-If mounting is unavailable, including a capacity limit, a supplemental checkout
-is eligible only when the workflow owner or task authority explicitly authorizes
-that repository and the current Cloud access policy permits it. Capacity alone
-grants no checkout authority. Never bypass selected-only repository access.
-First qualify the selected environment and complete the saved task's mounted
-startup identity checks above; keep supplemental inventory separate from the
-mounted catalog.
-Then verify the supplemental repository's owner, stable ID, active status,
-current default branch SHA, isolated task-local checkout, repo-local startup and
-validation, and supported signing, push, and PR routes before mutation. A
-read-only clone alone proves access only to that repository. Report unsupported
-or unverifiable routes as blocked, without changing access or environment
-settings implicitly.
+Within capacity, an authorized owner adds eligible repositories to the existing
+selection, saves, and publishes it. Otherwise, supplemental checkout requires
+explicit workflow-owner or task authority and current Cloud policy permission;
+capacity grants none, and selected-only access cannot be bypassed. Before
+claiming either route, apply the [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
+and saved task identity checks. A clone is not a published mount. Only a
+task-authorized exception may leave publication-version metadata unverified;
+other missing or mismatched identity evidence blocks coverage.
 
 When a setting cannot be represented in repo files or changed from the current
 execution context, record it as a manual or org-admin follow-up. Do not pretend a
@@ -333,8 +308,6 @@ Report completion by lane:
 - onboarding and governance checks completed
 - repo-local changes and pull requests opened
 - automation or enforcement changes and pull requests opened
-- Scheduled Cloud mounted or supplemental coverage and its qualification,
-  publication/version uncertainty, intentional exclusion, or blocked decision
 - manual or org-admin follow-ups that remain outside repo-local enforcement
 - validation performed, usually `make check` in each changed repository
 - inaccessible repositories, blocked settings, or intentionally excluded scope
