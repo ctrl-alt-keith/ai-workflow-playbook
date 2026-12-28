@@ -146,28 +146,39 @@ Check at least these surfaces:
 
 ### Scheduled Cloud repository coverage
 
-For each new active member in scope of a Scheduled Codex Cloud workflow using
-a reusable environment, reconcile its live GitHub owner, stable repository ID,
-and default ref with that workflow's saved Cloud environment repository
-selection. Record inclusion, intentional exclusion, or an inaccessible/blocked
-owner decision;
-limited organization visibility cannot establish that no other members exist.
-A task-local clone proves access to that repository only, not durable startup
-selection.
+For each new active member in a Scheduled Codex Cloud workflow's owned scope,
+reconcile its live GitHub owner, stable repository ID, and default ref with the
+existing reusable environment's saved repository selection. Classify it as
+mounted, eligible for a task-local supplemental checkout, intentionally
+excluded, inaccessible, or awaiting an owner decision. Limited organization
+visibility cannot establish that no other members exist.
 
-For inclusion, the environment owner updates the **existing** saved selection
-while preserving its other entries, then saves and publishes it. A saved draft
-or local checkout is not a published result. Before completing this onboarding
-lane, use the existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
-in a qualified task to read back the selected environment, task-to-instance
-link, and published version when exposed; compare the complete saved repository
-identities, mount paths, and selected refs with the generated startup catalog,
-verify that catalog against its Cloud build-record digest, and check the new
-repository's current default ref after managed startup. Report missing or
-mismatched selection, catalog, digest, or default-ref evidence as blocked. If
-published version metadata is unavailable, report it as unverified under the
-workflow's existing handoff rule rather than inferring publication from a saved
-draft.
+When supported and within the environment's repository capacity, an authorized
+owner adds the repository to the **existing** saved selection while preserving
+its other entries, then saves and publishes it. A saved draft or task-local
+clone is not a published mount. Before claiming mounted coverage, apply the
+existing [Scheduled Codex Cloud handoff](tool-adapters/chatgpt.md#scheduled-codex-cloud-handoff)
+and the workflow's startup identity contract in a qualified task: read back the
+selected environment, task-to-instance link, and published version when exposed;
+compare the complete saved repository IDs, mount paths, and selected refs with
+the generated task startup catalog; verify that catalog against its Cloud build
+record digest; and check the current default ref after managed startup. A
+partial readback or a missing or mismatched required identity blocks coverage.
+If only published-version metadata is unavailable, report it as unverified;
+complete the lane only when task-specific authority permits that exception and
+all other identity checks pass.
+
+If mounting is unavailable, a supplemental checkout is eligible only when the
+workflow authorizes it and the current Cloud access policy permits the exact
+repository. Never use it to bypass selected-only repository access. First
+qualify the selected environment and complete mounted startup catalog/instance
+identity as above; keep the supplemental inventory separate from that catalog.
+Then verify the supplemental repository's owner, stable ID, active status,
+current default branch SHA, isolated task-local checkout, repo-local startup and
+validation, and supported signing, push, and PR routes before mutation. A
+read-only clone alone proves access only to that repository. Report unsupported
+or unverifiable routes as blocked, without changing access or environment
+settings implicitly.
 
 When a setting cannot be represented in repo files or changed from the current
 execution context, record it as a manual or org-admin follow-up. Do not pretend a
@@ -317,8 +328,8 @@ Report completion by lane:
 - onboarding and governance checks completed
 - repo-local changes and pull requests opened
 - automation or enforcement changes and pull requests opened
-- Scheduled Cloud repository selection, publication, and startup verification,
-  or the intentional exclusion or blocked owner decision
+- Scheduled Cloud mounted or supplemental coverage and its qualification,
+  publication/version uncertainty, intentional exclusion, or blocked decision
 - manual or org-admin follow-ups that remain outside repo-local enforcement
 - validation performed, usually `make check` in each changed repository
 - inaccessible repositories, blocked settings, or intentionally excluded scope
